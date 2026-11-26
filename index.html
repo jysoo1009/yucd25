@@ -1041,7 +1041,7 @@ function bindNoteItems(rerender) {
 }
 function renderNotes() {
   const v = root.querySelector('#view');
-  const ids = Object.keys(S.notes).filter(id => BY[id] && (noteReg === 'all' || BY[id].r === noteReg)).sort((a, b) => S.notes[b] - S.notes[a]);
+  const ids = Object.keys(S.notes).filter(id => BY[id] && (noteReg === 'all' || BY[id].r === noteReg)).sort((a, b) => S.notes[a] - S.notes[b]);
   const all = Object.keys(S.notes).filter(id => BY[id]);
   v.innerHTML = `<div class="panel"><h2>오답노트 ${all.length}문제</h2>
       <p>맞힌 문제도 애매하면 넣어 두세요. 카드·퀴즈 어디서든 ☆를 누르면 여기에 모입니다.</p>
