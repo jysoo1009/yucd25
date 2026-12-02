@@ -1108,6 +1108,16 @@ function renderProgress() {
 /* ---------- router ---------- */
 const VIEWS = { cards: renderCards, quiz: renderQuiz, notes: renderNotes, progress: renderProgress };
 function route() { return VIEWS[S.view] ? S.view : 'cards'; }
+function sanitize() { // 문제 구성이 바뀐 뒤에도 예전 저장 상태가 오류를 내지 않도록 정리
+  if (S.quiz && (!Array.isArray(S.quiz.ids) || S.quiz.ids.some(id => !BY[id]))) S.quiz = null;
+  if (S.f.t !== 'all' && !TYPES.some(t => t[0] === S.f.t)) S.f.t = 'all';
+  if (S.f.r !== 'all' && !REGS.includes(S.f.r)) S.f.r = 'all';
+  if (S.f.src !== 'all' && !SRCS.includes(S.f.src)) S.f.src = 'all';
+  Object.keys(S.res).forEach(id => { if (!BY[id]) delete S.res[id]; });
+  Object.keys(S.notes).forEach(id => { if (!BY[id]) delete S.notes[id]; });
+  save();
+}
+sanitize();
 function renderAll() {
   const r = route();
   root.querySelectorAll('.tabs button').forEach(a => a.setAttribute('aria-current', a.dataset.v === r ? 'page' : 'false'));
