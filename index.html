@@ -258,7 +258,7 @@ h1{margin:0;font-size:34px;line-height:1.25;letter-spacing:-.03em;color:var(--na
 
 
 /* ===== 기출 덱 (학습카드·퀴즈·오답노트·진행도) — 사이트 디자인 ===== */
-.dk{--paper:#fff;--muted:var(--gray);--good:#2f7d45;--bad:#b8322a;--flag:#8a5a00;--r0:#1d4f9f;--r1:#5d3b9a;--r2:#9a5b00;--r3:#0f766e;--r4:#475569;font-size:15px;overflow-wrap:anywhere}
+.dk{--paper:#fff;--muted:var(--gray);--good:#2f7d45;--bad:#b8322a;--flag:#8a5a00;--r0:#1d4f9f;--r1:#5d3b9a;--r2:#9a5b00;--r3:#0f766e;--r4:#475569;--r5:#8a3b6b;font-size:15px;overflow-wrap:anywhere}
 
 .dk button,.dk select,.dk input{font:inherit;color:inherit}
 .dk .stats{display:flex;gap:6px;flex-wrap:wrap;margin:-6px 0 14px}
@@ -286,6 +286,7 @@ h1{margin:0;font-size:34px;line-height:1.25;letter-spacing:-.03em;color:var(--na
 .dk .card[data-r="r2"]{--rc:var(--r2)}
 .dk .card[data-r="r3"]{--rc:var(--r3)}
 .dk .card[data-r="r4"]{--rc:var(--r4)}
+.dk .card[data-r="r5"]{--rc:var(--r5)}
 .dk .card .band{height:4px;background:var(--rc)}
 .dk .cardbody{padding:16px 18px 18px;display:flex;flex-direction:column;gap:12px}
 .dk .meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:12px}
@@ -449,6 +450,12 @@ ANATOMY_EXAMS[4].contents.push({
   desc: "머리 · 목 — 합본 기출(2007–2024) + 예상문제. 학습카드 · 퀴즈 · 오답노트 · 진행도",
   meta: "문제 445 (단답 185 · 객관식 260)",
   src: "data/anatomy-5-deck.json", storeKey: "yucd25-anatomy-5-deck"
+});
+ANATOMY_EXAMS[4].contents.push({
+  key: "vocab", type: "deck", title: "영단어 퀴즈",
+  desc: "영어 용어를 보고 우리말 용어 맞히기 — 해부 단어장(머리 · 목) 기준. 단답 · 객관식",
+  meta: "용어 545 (단답 545 · 객관식 545)",
+  src: "data/anatomy-5-vocab.json", storeKey: "yucd25-anatomy-5-vocab"
 });
 
 const COURSES = {
@@ -700,7 +707,10 @@ let activeQuiz = null;
    =================================================================== */
 function mountDeck(root, DATA, KEY) {
   const REGS = DATA.map(d => d.r).filter((r, i, a) => a.indexOf(r) === i); // 부위(분류) 목록: 데이터에 나온 순서
-  const RK = {}; REGS.forEach((r, i) => RK[r] = "r" + (i % 5));
+  const RK = {}; REGS.forEach((r, i) => RK[r] = "r" + (i % 6));
+  const HASK = new Set(DATA.map(d => d.k)).size > 1; // 중요도가 모두 같으면 별·필터를 숨김
+  const SRCS = DATA.map(d => d.src).filter((s, i, a) => a.indexOf(s) === i);
+  const TYPES = [["short", "단답형"], ["mcq", "객관식 1개"], ["multi", "객관식 여러 개"]].filter(t => DATA.some(d => d.t === t[0]));
   root.innerHTML = '<div class="stats" id="stats"></div><div id="warn"></div>' +
     '<nav class="tabs" id="tabs" aria-label="화면"><button data-v="cards">학습카드</button><button data-v="quiz">퀴즈</button><button data-v="notes">오답노트</button><button data-v="progress">진행도</button></nav><div id="view"></div>';
 const BY = Object.fromEntries(DATA.map(d => [d.id, d]));
@@ -739,7 +749,7 @@ const NUM = ['①', '②', '③', '④', '⑤', '⑥'];
 function shuffle(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 function stars(k) { return '★'.repeat(k) + '☆'.repeat(3 - k); }
 function dispNo(i, perm) { return NUM[perm ? perm.indexOf(i) : i]; }
-function srcChip(d) { return d.src === '예상' ? '<span class="chip pred">예상문제</span>' : `<span class="chip src">기출 ${esc(d.y)}</span>`; }
+function srcChip(d) { return d.src === '예상' ? '<span class="chip pred">예상문제</span>' : d.src === '기출' ? `<span class="chip src">기출 ${esc(d.y)}</span>` : `<span class="chip src">${esc(d.src)}${d.y ? ' ' + esc(d.y) : ''}</span>`; }
 function norm(s) { return String(s).toLowerCase().replace(/\([^)]*\)/g, '').replace(/[\s·,\/\-→=()\[\]'"‘’“”.~+]/g, ''); }
 function filtered(f) {
   f = f || S.f;
@@ -768,7 +778,7 @@ function lastRes(id) {
 }
 function metaHtml(d, extra) {
   return `<div class="meta"><span class="chip reg">${d.r}</span><span class="sub">${esc(d.s)}</span>
-    <span class="chip">${TL[d.t]}</span>${srcChip(d)}<span class="stars" title="중요도">${stars(d.k)}</span>${extra || ''}</div>`;
+    <span class="chip">${TL[d.t]}</span>${srcChip(d)}${HASK ? `<span class="stars" title="중요도">${stars(d.k)}</span>` : ''}${extra || ''}</div>`;
 }
 function answerBlock(d, perm) {
   let val = '', extra = '';
@@ -783,19 +793,19 @@ function answerBlock(d, perm) {
     ${d.e ? `<p class="exp">${fmt(d.e)}</p>` : ''}${extra}</div>`;
 }
 let fOpen = false;
-const FL = { r: { all: '전체 부위' }, t: { all: '모든 유형', short: '단답형', mcq: '객관식 1개', multi: '객관식 여러 개' }, src: { all: '기출+예상', '기출': '기출만', '예상': '예상만' },
+const FL = { r: { all: '전체 부위' }, t: { all: '모든 유형', short: '단답형', mcq: '객관식 1개', multi: '객관식 여러 개' }, src: Object.assign({ all: SRCS.length > 1 ? SRCS.join('+') : '' }, ...SRCS.map(s => ({ [s]: s + '만' }))),
   k: { '0': '', '2': '★★ 이상', '3': '★★★만' }, st: { all: '', new: '안 푼 것', wrong: '최근 틀린 것', note: '오답노트' } };
 function filterBar(note, open) {
   const isOpen = open || fOpen;
   const lab = k => (FL[k][S.f[k]] !== undefined ? FL[k][S.f[k]] : S.f[k]);
-  const what = ['r', 't', 'src', 'k', 'st'].map(lab).filter(Boolean).join(' · ');
+  const what = ['r', 't', 'src', 'k', 'st'].filter(k => (k !== 't' || TYPES.length > 1) && (k !== 'k' || HASK)).map(lab).filter(Boolean).join(' · ');
   const sel = (id, label, opts) => `<label>${label}<select id="f-${id}">${opts.map(([v, t]) =>
     `<option value="${v}"${S.f[id] === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label>`;
   const inner = `<div class="filters">
     ${sel('r', '부위', [['all', '전체']].concat(REGS.map(r => [r, r])))}
-    ${sel('t', '유형', [['all', '전체'], ['short', '단답형'], ['mcq', '객관식 1개'], ['multi', '객관식 여러 개']])}
-    ${sel('src', '출처', [['all', '전체'], ['기출', '기출'], ['예상', '예상']])}
-    ${sel('k', '중요도', [['0', '전체'], ['2', '★★ 이상'], ['3', '★★★만']])}
+    ${TYPES.length > 1 ? sel('t', '유형', [['all', '전체']].concat(TYPES)) : ''}
+    ${SRCS.length > 1 ? sel('src', '출처', [['all', '전체']].concat(SRCS.map(s => [s, s]))) : ''}
+    ${HASK ? sel('k', '중요도', [['0', '전체'], ['2', '★★ 이상'], ['3', '★★★만']]) : ''}
     ${sel('st', '상태', [['all', '전체'], ['new', '안 푼 것'], ['wrong', '최근 틀린 것'], ['note', '오답노트']])}
   </div>${note ? `<div class="fnote">${note}</div>` : ''}`;
   return `<details class="fbox" id="fbox" ${isOpen ? 'open' : ''} ${open ? 'data-forced="1"' : ''}><summary><span class="what">${esc(what)} <span class="kbd">${filtered().length}문제</span></span><span class="act">${isOpen ? '접기' : '범위 바꾸기'}</span></summary><div class="fin">${inner}</div></details>`;
